@@ -24,12 +24,17 @@ namespace ASCOM.Alpaca.Simulators
     {
         private static Guid ApplicationGUID = new Guid("{1389A00E-006F-4117-8930-EAFCAA7DC397}");
 
-        private const string PipeGUID = "{2249563F-E844-4264-8956-73AC7A44BEA0}";
+        // An optional instance name lets several copies run on one machine: it is added
+        // to the machine-wide mutex and to the pipe used to talk to the running copy.
+        private static readonly string InstanceSuffix =
+            Environment.GetEnvironmentVariable("SIMBENCH_INSTANCE") is { Length: > 0 } instance ? "-" + instance : "";
+
+        private static readonly string PipeGUID = "{2249563F-E844-4264-8956-73AC7A44BEA0}" + InstanceSuffix;
 
         public static void Main(string[] args)
         {
             // Unique ID for global mutex - Global prefix means it is global to the machine
-            string mutexId = string.Format("Global\\{{{0}}}", ApplicationGUID);
+            string mutexId = string.Format("Global\\{{{0}}}", ApplicationGUID) + InstanceSuffix;
 
             using (var mutex = new Mutex(false, mutexId, out bool createdNew))
             {

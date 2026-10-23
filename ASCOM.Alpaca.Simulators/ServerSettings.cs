@@ -10,8 +10,12 @@ namespace ASCOM.Alpaca.Simulators
 {
     internal static class ServerSettings
     {
-        internal const string ServerName = "ASCOM Alpaca Simulators";
-        internal const string Manufacturer = "ASCOM Initiative";
+        // Several instances can run side by side (for example in a simulated fleet).
+        // Each one is told who it is through environment variables; the defaults are unchanged.
+        internal static readonly string ServerName =
+            Environment.GetEnvironmentVariable("SIMBENCH_SERVER_NAME") is { Length: > 0 } name ? name : "ASCOM Alpaca Simulators";
+        internal static readonly string Manufacturer =
+            Environment.GetEnvironmentVariable("SIMBENCH_MANUFACTURER") is { Length: > 0 } maker ? maker : "ASCOM Initiative";
 
         static ServerSettings()
         {
