@@ -23,6 +23,47 @@ namespace ASCOM.Alpaca.Simulators
             (telObj as ASCOM.Simulators.Telescope)?.AttachCamera(dev);
         }
 
+        internal static void LoadCameras()
+        {
+            for (int i = 0; i < ServerSettings.NumberOfCameras; i++)
+            {
+                LoadCamera(i);
+            }
+        }
+
+        internal static void LoadCoverCalibrators()
+        {
+            for (int i = 0; i < ServerSettings.NumberOfCoverCalibrators; i++)
+            {
+                LoadCoverCalibrator(i);
+            }
+        }
+
+        internal static void LoadAllObservingConditions()
+        {
+            for (int i = 0; i < ServerSettings.NumberOfObservingConditions; i++)
+            {
+                LoadObservingConditions(i);
+            }
+        }
+
+        internal static void LoadSwitches()
+        {
+            for (int i = 0; i < ServerSettings.NumberOfSwitches; i++)
+            {
+                LoadSwitch(i);
+            }
+        }
+
+        // Cameras must be loaded first: each telescope attaches the cameras that follow it.
+        internal static void LoadTelescopes()
+        {
+            for (int i = 0; i < ServerSettings.NumberOfTelescopes; i++)
+            {
+                LoadTelescope(i);
+            }
+        }
+
         internal static void LoadCoverCalibrator(int DeviceID)
         {
             var dev = new ASCOM.Simulators.CoverCalibratorSimulator(DeviceID, Logging.Log, new XMLProfile(ServerSettings.SettingsFolderName, DeviceManager.CoverCalibrator, (uint)DeviceID));

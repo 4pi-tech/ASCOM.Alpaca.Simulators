@@ -217,17 +217,16 @@ namespace ASCOM.Alpaca.Simulators
             Logging.LogInformation("Loaded configuration, loading devices...");
 
             //Load devices
-            DriverManager.LoadCamera(0);
-            DriverManager.LoadCamera(1);
-            DriverManager.LoadCoverCalibrator(0);
+            DriverManager.LoadCameras();
+            DriverManager.LoadCoverCalibrators();
             DriverManager.LoadDomes();
             DriverManager.LoadFilterWheels();
             DriverManager.LoadFocusers();
-            DriverManager.LoadObservingConditions(0);
+            DriverManager.LoadAllObservingConditions();
             DriverManager.LoadRotators();
             DriverManager.LoadSafetyMonitors();
-            DriverManager.LoadSwitch(0);
-            DriverManager.LoadTelescope(0);
+            DriverManager.LoadSwitches();
+            DriverManager.LoadTelescopes();
             Logging.LogInformation("Devices loaded OK.");
 
             //Add the --urls argument for IHostBuilder
@@ -334,17 +333,16 @@ namespace ASCOM.Alpaca.Simulators
                     DeviceManager.LoadConfiguration(new AlpacaConfiguration());
 
                     //Load devices
-                    DriverManager.LoadCamera(0);
-                    DriverManager.LoadCamera(1);
-                    DriverManager.LoadCoverCalibrator(0);
+                    DriverManager.LoadCameras();
+                    DriverManager.LoadCoverCalibrators();
                     DriverManager.LoadDomes();
                     DriverManager.LoadFilterWheels();
                     DriverManager.LoadFocusers();
-                    DriverManager.LoadObservingConditions(0);
+                    DriverManager.LoadAllObservingConditions();
                     DriverManager.LoadRotators();
                     DriverManager.LoadSafetyMonitors();
-                    DriverManager.LoadSwitch(0);
-                    DriverManager.LoadTelescope(0);
+                    DriverManager.LoadSwitches();
+                    DriverManager.LoadTelescopes();
 
                     WriteAndLog("Reseting stored settings");
                     WriteAndLog("Reseting Server settings");

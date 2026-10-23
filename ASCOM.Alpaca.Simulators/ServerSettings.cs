@@ -441,7 +441,7 @@ namespace ASCOM.Alpaca.Simulators
         {
             get
             {
-                if (ushort.TryParse(Profile.GetValue("NumberOfCameras", 1.ToString()), out ushort result))
+                if (ushort.TryParse(Profile.GetValue("NumberOfCameras", 2.ToString()), out ushort result))
                 {
                     if(result > 4)
                     {
