@@ -1831,10 +1831,23 @@ namespace ASCOM.Simulators
 
             // Check primary axis
             delta = targetAxes.X - mountAxes.X;
-            while (delta < -180 || delta > 180)
+            if (alignmentMode == AlignmentMode.GermanPolar)
             {
-                if (delta < -180) delta += 360;
-                if (delta > 180) delta -= 360;
+                // The primary axis cannot go round: CheckAxisLimits stops it at -hourAngleLimit and 180 + hourAngleLimit.
+                // The shortest way may cross that stop and leave the mount slewing for ever, so bring the target
+                // into the reachable range and go there directly.
+                double targetX = targetAxes.X;
+                while (targetX > 180 + hourAngleLimit) targetX -= 360;
+                while (targetX < -hourAngleLimit) targetX += 360;
+                if (targetX <= 180 + hourAngleLimit) delta = targetX - mountAxes.X;
+            }
+            else
+            {
+                while (delta < -180 || delta > 180)
+                {
+                    if (delta < -180) delta += 360;
+                    if (delta > 180) delta -= 360;
+                }
             }
             int signDelta = delta < 0 ? -1 : +1;
             delta = Math.Abs(delta);
@@ -2151,6 +2164,10 @@ namespace ASCOM.Simulators
                 case AlignmentMode.GermanPolar:
                     // the primary axis needs to be in the range -180 to +180 to correspond with hour angles
                     // of -12 to 12.
+                    // A sync can leave a whole turn on the axis (through the pole angles are computed as 360 to 540):
+                    // the same position, but taken below for one past the limit, where tracking would be undone.
+                    while (mountAxes.X > 180 + hourAngleLimit && mountAxes.X - 360 >= -hourAngleLimit) mountAxes.X -= 360;
+
                     // check if we have hit the hour angle limit
                     if ((mountAxes.X >= hourAngleLimit + 180 && primaryChange > 0) ||
                         (mountAxes.X <= -hourAngleLimit && primaryChange < 0))
