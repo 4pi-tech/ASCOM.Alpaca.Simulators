@@ -19,7 +19,7 @@ on:
 env:
   UPSTREAM: ASCOMInitiative/ASCOM.Alpaca.Simulators
   UPSTREAM_BRANCH: main
-  FORK_BRANCH: simbench-instances
+  FORK_BRANCH: arcsecond
   LABEL: upstream-drift
 
 jobs:

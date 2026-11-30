@@ -19,7 +19,6 @@ name: Build and publish Docker image
 on:
   push:
     branches:
-      - simbench-instances
       - arcsecond
     tags:
       - 'v*-arcsecond.*'
