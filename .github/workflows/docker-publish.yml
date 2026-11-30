@@ -1,16 +1,33 @@
 name: Build and publish Docker image
 
+# Arcsecond's fork of the ASCOM Alpaca Simulators, published as
+# ghcr.io/arcsecond-io/alpaca-simulators. Arcsecond pins it by digest everywhere
+# (the backend's CI and smoke stack, local development, observatory-simulator,
+# arcsecond-screenshots), so nothing here moves a pinned image.
+#
+# Tags:
+#   v0.5.0-arcsecond.1  (git tag)  -> 0.5.0-arcsecond.1 and latest
+#   a push to the branch           -> sha-<short> and edge
+# The version before "-arcsecond" is upstream's (Directory.Build.props): the
+# release this fork is built on. The image is smoke-tested before any push.
+#
+# Publishing to the arcsecond-io registry: from a repository owned by
+# arcsecond-io, the workflow's own token is enough. From elsewhere (this fork
+# while it lives under onekiloparsec), set the secret GHCR_TOKEN: a token
+# allowed to write the packages of arcsecond-io.
+
 on:
   push:
     branches:
-      - main
+      - simbench-instances
+      - arcsecond
     tags:
-      - 'v*'
+      - 'v*-arcsecond.*'
   workflow_dispatch:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository_owner }}/alpaca-simulators
+  IMAGE_NAME: arcsecond-io/alpaca-simulators
 
 jobs:
   build-and-push:
@@ -23,18 +40,55 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Upstream version and tag check
+        id: version
+        run: |
+          upstream=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -1)
+          echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            # A release must say which upstream version it is built on.
+            case "${GITHUB_REF_NAME}" in
+              "v${upstream}-arcsecond."*) ;;
+              *) echo "::error::Tag ${GITHUB_REF_NAME} does not start with v${upstream}-arcsecond."; exit 1 ;;
+            esac
+          fi
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
+      # Built for this runner first and started: it must answer with its devices
+      # before any image is pushed.
+      - name: Build for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          tags: alpaca-simulators:smoke
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Smoke test
+        run: |
+          docker run -d --name sim -p 32323:32323 alpaca-simulators:smoke
+          for _ in $(seq 30); do curl -sf http://localhost:32323/management/v1/configureddevices >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:32323/management/v1/description
+          echo
+          count=$(curl -sf http://localhost:32323/management/v1/configureddevices | python3 -c 'import sys, json; print(len(json.load(sys.stdin)["Value"]))')
+          echo "configured devices: $count"
+          [ "$count" -gt 0 ] || { docker logs sim; exit 1; }
+          curl -sf http://localhost:32323/api/v1/telescope/0/connected >/dev/null
+          docker rm -f sim
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          password: ${{ secrets.GHCR_TOKEN || secrets.GITHUB_TOKEN }}
 
       - name: Extract metadata
         id: meta
@@ -42,12 +96,17 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           tags: |
-            type=ref,event=branch
-            type=ref,event=tag
-            type=sha,format=short
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=match,pattern=v(.*),group=1
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=sha,format=short,enable=${{ github.ref_type == 'branch' }}
+            type=raw,value=edge,enable=${{ github.ref_type == 'branch' }}
+          labels: |
+            org.opencontainers.image.title=ASCOM Alpaca Simulators (Arcsecond)
+            org.opencontainers.image.description=Arcsecond's fork of the ASCOM Alpaca Simulators, built on upstream ${{ steps.version.outputs.upstream }}
+            io.arcsecond.upstream.version=${{ steps.version.outputs.upstream }}
 
       - name: Build and push
+        id: push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -58,3 +117,14 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The digest is what every consumer pins: written where it is easy to copy.
+      - name: Digest
+        run: |
+          {
+            echo "### ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+            echo
+            echo "Tags: \`$(echo '${{ steps.meta.outputs.tags }}' | sed 's:.*/::' | paste -sd ' ' -)\`"
+            echo
+            echo "Pin: \`${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.push.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

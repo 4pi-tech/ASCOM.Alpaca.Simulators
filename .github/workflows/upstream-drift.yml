@@ -1,0 +1,92 @@
+name: Upstream drift
+
+# Arcsecond's fork follows ASCOMInitiative/ASCOM.Alpaca.Simulators from a
+# distance: it is tested and used on its own, and upstream is watched rather
+# than tracked. Once a week this compares the fork's branch with upstream's
+# main, and keeps one issue (label `upstream-drift`) up to date:
+#   - upstream has commits the fork lacks: the issue lists them, their files,
+#     upstream's latest release, and whether a merge would conflict;
+#   - nothing new: an open issue is closed.
+# Nothing is merged or pushed here.
+#
+# A schedule runs from the default branch only: this file must be on it.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'   # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+env:
+  UPSTREAM: ASCOMInitiative/ASCOM.Alpaca.Simulators
+  UPSTREAM_BRANCH: main
+  FORK_BRANCH: simbench-instances
+  LABEL: upstream-drift
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout the fork's branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FORK_BRANCH }}
+          fetch-depth: 0
+
+      - name: Compare with upstream
+        id: compare
+        run: |
+          git fetch --no-tags "https://github.com/${UPSTREAM}.git" "${UPSTREAM_BRANCH}:refs/remotes/upstream/${UPSTREAM_BRANCH}"
+          up="upstream/${UPSTREAM_BRANCH}"
+          base=$(git merge-base HEAD "$up")
+          behind=$(git rev-list --count "$base..$up")
+          ahead=$(git rev-list --count "$base..HEAD")
+          release=$(gh api "repos/${UPSTREAM}/releases/latest" -q '"\(.tag_name) (\(.published_at[:10]))"' 2>/dev/null || echo "none")
+          echo "behind=$behind" >> "$GITHUB_OUTPUT"
+          echo "Upstream ahead by $behind, fork ahead by $ahead, latest release $release"
+
+          # A trial merge, thrown away: does upstream merge without conflicts?
+          git -c user.name=drift -c user.email=drift@localhost merge --no-commit --no-ff "$up" >/dev/null 2>&1 \
+            && merge="merges cleanly" || merge="conflicts in: $(git diff --name-only --diff-filter=U | sed 's/^/`/; s/$/`/' | paste -sd ' ' -)"
+          git merge --abort >/dev/null 2>&1 || true
+
+          {
+            echo "Upstream [\`${UPSTREAM}\`](https://github.com/${UPSTREAM}) \`${UPSTREAM_BRANCH}\` has **${behind}** commits that \`${FORK_BRANCH}\` lacks (the fork is ${ahead} commits ahead of their common base, \`$(git rev-parse --short "$base")\`)."
+            echo
+            echo "- Latest upstream release: ${release}"
+            echo "- A merge of upstream ${merge}"
+            echo "- Compare: https://github.com/${UPSTREAM}/compare/$(git rev-parse "$base")...${UPSTREAM_BRANCH}"
+            echo
+            echo "### Commits"
+            echo
+            git log --reverse --format='- [`%h`](https://github.com/'"${UPSTREAM}"'/commit/%H) %ad %s' --date=short "$base..$up" | head -n 100
+            echo
+            echo "### Files changed upstream"
+            echo
+            git diff --stat=100 "$base" "$up" | tail -n 60 | sed 's/^/    /'
+            echo
+            echo "_Updated by the Upstream drift workflow on $(date -u +%Y-%m-%d)._"
+          } > drift.md
+          cat drift.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the drift issue up to date
+        env:
+          BEHIND: ${{ steps.compare.outputs.behind }}
+        run: |
+          gh label create "$LABEL" --color FBCA04 --description "Upstream has commits the fork lacks" --force >/dev/null
+          issue=$(gh issue list --label "$LABEL" --state open --limit 1 --json number -q '.[0].number')
+          if [ "$BEHIND" -gt 0 ]; then
+            title="Upstream has $BEHIND new commits"
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --title "$title" --body-file drift.md
+            else
+              gh issue create --title "$title" --label "$LABEL" --body-file drift.md
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Nothing new upstream: closed by the Upstream drift workflow."
+          fi
