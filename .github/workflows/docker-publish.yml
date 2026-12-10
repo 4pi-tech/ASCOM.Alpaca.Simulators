@@ -1,7 +1,7 @@
 name: Build and publish Docker image
 
 # Arcsecond's fork of the ASCOM Alpaca Simulators, published as
-# ghcr.io/arcsecond-io/alpaca-simulators. Arcsecond pins it by digest everywhere
+# ghcr.io/4pi-tech/alpaca-simulators. Arcsecond pins it by digest everywhere
 # (the backend's CI and smoke stack, local development, observatory-simulator,
 # arcsecond-screenshots), so nothing here moves a pinned image.
 #
@@ -11,10 +11,14 @@ name: Build and publish Docker image
 # The version before "-arcsecond" is upstream's (Directory.Build.props): the
 # release this fork is built on. The image is smoke-tested before any push.
 #
-# Publishing to the arcsecond-io registry: from a repository owned by
-# arcsecond-io, the workflow's own token is enough. From elsewhere (this fork
-# while it lives under onekiloparsec), set the secret GHCR_TOKEN: a token
-# allowed to write the packages of arcsecond-io.
+# Publishing to the 4pi-tech registry: from a repository owned by 4pi-tech,
+# the workflow's own token is enough. From elsewhere, set the secret
+# GHCR_TOKEN: a token allowed to write the packages of 4pi-tech.
+#
+# Images up to December 2026 were published as
+# ghcr.io/arcsecond-io/alpaca-simulators, when this fork lived under
+# arcsecond-io. They stay there, so existing digest pins keep working; a pin
+# moves to ghcr.io/4pi-tech/alpaca-simulators when it next upgrades.
 
 on:
   push:
@@ -26,7 +30,7 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: arcsecond-io/alpaca-simulators
+  IMAGE_NAME: 4pi-tech/alpaca-simulators
 
 jobs:
   build-and-push:
